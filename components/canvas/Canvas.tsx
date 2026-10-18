@@ -1011,13 +1011,13 @@ const Canvas = forwardRef<CanvasHandle, Props>(function Canvas(
   return (
     <div
       ref={containerRef}
-      className="absolute inset-0 top-10"
-      style={{ cursor, background: '#111113' }}
+      className="absolute inset-0"
+      style={{ cursor }}
     >
-      {/* Grid background */}
+      {/* Dot-grid background */}
       <svg
         className="absolute inset-0 pointer-events-none"
-        style={{ opacity: 0.08 }}
+        style={{ opacity: 0.22 }}
         width="100%"
         height="100%"
       >
@@ -1025,7 +1025,7 @@ const Canvas = forwardRef<CanvasHandle, Props>(function Canvas(
           <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"
             patternTransform={`translate(${stagePos.x % 40},${stagePos.y % 40}) scale(${zoom})`}
           >
-            <path d="M 40 0 L 0 0 0 40" fill="none" stroke="white" strokeWidth="0.5"/>
+            <circle cx="1.5" cy="1.5" r="1.15" fill="white"/>
           </pattern>
         </defs>
         <rect width="100%" height="100%" fill="url(#grid)"/>
@@ -1054,6 +1054,15 @@ const Canvas = forwardRef<CanvasHandle, Props>(function Canvas(
             ref={transformerRef}
             rotateEnabled
             flipEnabled={false}
+            anchorSize={10}
+            anchorCornerRadius={10}
+            anchorFill="#ffffff"
+            anchorStroke="#8b5cf6"
+            anchorStrokeWidth={2}
+            borderStroke="#8b5cf6"
+            borderStrokeWidth={1.5}
+            borderDash={[5, 4]}
+            rotateAnchorOffset={28}
             boundBoxFunc={(oldBox, newBox) => {
               if (Math.abs(newBox.width) < 4 || Math.abs(newBox.height) < 4) return oldBox;
               return newBox;
@@ -1064,8 +1073,13 @@ const Canvas = forwardRef<CanvasHandle, Props>(function Canvas(
 
       {/* Connection status banner */}
       {!connected && (
-        <div className="absolute top-1 left-1/2 -translate-x-1/2 z-30 px-3 py-1 rounded-full bg-amber-500/90 text-neutral-950 text-xs font-medium shadow">
-          Connecting…
+        <div
+          role="status"
+          className="glass absolute left-1/2 top-[68px] z-30 flex -translate-x-1/2 items-center gap-2.5 rounded-full py-2 pl-3 pr-4 text-xs font-medium text-amber-100 md:top-4"
+          style={{ boxShadow: '0 10px 34px -10px rgba(251,191,36,.45), inset 0 1px 0 rgba(255,255,255,.14)' }}
+        >
+          <span className="h-3.5 w-3.5 rounded-full border-2 border-amber-300/30 border-t-amber-300" style={{ animation: 'spin .8s linear infinite' }} />
+          Connecting to room…
         </div>
       )}
 
@@ -1085,8 +1099,8 @@ const Canvas = forwardRef<CanvasHandle, Props>(function Canvas(
               <path d="M2 1 L2 15 L6 11.5 L8.5 16.5 L10.5 15.5 L8 10.5 L13 10.5 Z" fill={participant.color} stroke="#111113" strokeWidth="1" />
             </svg>
             <span
-              className="absolute left-4 top-3.5 whitespace-nowrap text-[10px] px-1.5 py-0.5 rounded text-white"
-              style={{ backgroundColor: participant.color }}
+              className="absolute left-4 top-3.5 whitespace-nowrap text-[10.5px] font-semibold px-2 py-0.5 rounded-full text-white"
+              style={{ backgroundColor: participant.color, boxShadow: `0 6px 16px -4px ${participant.color}99, inset 0 1px 0 rgba(255,255,255,.3)` }}
             >
               {participant.username}
             </span>
@@ -1097,7 +1111,7 @@ const Canvas = forwardRef<CanvasHandle, Props>(function Canvas(
       {/* Marquee selection box (screen space, un-scaled overlay) */}
       {marquee && (
         <div
-          className="absolute border border-indigo-400 bg-indigo-400/10 pointer-events-none"
+          className="absolute border border-violet-300/80 bg-violet-400/10 rounded-md pointer-events-none"
           style={{
             left: Math.min(marquee.x1, marquee.x2),
             top: Math.min(marquee.y1, marquee.y2),
@@ -1128,7 +1142,7 @@ const Canvas = forwardRef<CanvasHandle, Props>(function Canvas(
               }
               e.stopPropagation();
             }}
-            className="absolute bg-transparent outline outline-1 outline-indigo-400 resize-none p-0 leading-none"
+            className="absolute bg-transparent outline outline-1 outline-violet-400 resize-none p-0 leading-none"
             style={{
               left: rect.x,
               top: rect.y,

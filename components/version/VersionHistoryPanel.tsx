@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { getSocket } from '@/lib/socket/client';
 import { Version } from '@/types';
+import Icon from '@/components/ui/Icons';
 
 interface Props {
   roomId: string;
@@ -25,6 +26,7 @@ function formatTimestamp(ts: number): string {
 export default function VersionHistoryPanel({ roomId, userId, isOpen, onClose }: Props) {
   const [versions, setVersions] = useState<Version[]>([]);
   const [everLoaded, setEverLoaded] = useState(false);
+  const [slow, setSlow] = useState(false);
   const [label, setLabel] = useState('');
   const [saving, setSaving] = useState(false);
   const [restoringId, setRestoringId] = useState<string | null>(null);
@@ -71,6 +73,21 @@ export default function VersionHistoryPanel({ roomId, userId, isOpen, onClose }:
     };
   }, [isOpen, roomId]);
 
+  // If the server hasn't answered after a few seconds, say so instead of spinning forever.
+  useEffect(() => {
+    if (!isOpen || everLoaded) return;
+    const t = setTimeout(() => setSlow(true), 6000);
+    return () => clearTimeout(t);
+  }, [isOpen, everLoaded]);
+
+  // Escape closes the drawer.
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [isOpen, onClose]);
+
   const handleSave = useCallback(() => {
     setSaving(true);
     getSocket().emit('version:save', { roomId, userId, label: label.trim() || 'Snapshot' });
@@ -106,95 +123,141 @@ export default function VersionHistoryPanel({ roomId, userId, isOpen, onClose }:
     <>
       {/* Backdrop */}
       <div
-        className="fixed inset-0 bg-black/40 z-30"
+        className="fixed inset-0 z-30 bg-[#05050c]/45 backdrop-blur-[3px]"
         onClick={onClose}
+        aria-hidden="true"
       />
       {/* Drawer */}
-      <aside className="fixed top-0 right-0 h-full w-80 bg-neutral-900 border-l border-neutral-800 z-40 flex flex-col shadow-2xl">
-        <div className="flex items-center justify-between px-4 py-3 border-b border-neutral-800">
-          <h2 className="text-sm font-semibold text-neutral-200">Version History</h2>
-          <button
-            onClick={onClose}
-            className="text-neutral-500 hover:text-neutral-300 text-lg leading-none"
-            title="Close"
-          >
-            ×
+      <aside
+        role="dialog"
+        aria-label="Version history"
+        className="glass-strong anim-slide fixed bottom-3 right-3 top-3 z-40 flex w-[min(23rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-3xl"
+      >
+        {/* Header */}
+        <div className="flex items-center justify-between px-5 pb-3 pt-4">
+          <div className="flex items-center gap-3">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500/35 to-violet-500/25 text-violet-200 ring-1 ring-white/10">
+              <Icon name="history" size={18} />
+            </span>
+            <div className="leading-tight">
+              <h2 className="text-[15px] font-semibold tracking-tight text-white">Version history</h2>
+              <p className="text-xs text-white/45">{versions.length} snapshot{versions.length === 1 ? '' : 's'}</p>
+            </div>
+          </div>
+          <button type="button" onClick={onClose} className="icon-btn !h-9 !w-9" aria-label="Close version history" data-tip="Close" data-tip-pos="bottom-end">
+            <Icon name="close" size={17} />
           </button>
         </div>
 
         {/* Save new version */}
-        <div className="px-4 py-3 border-b border-neutral-800 space-y-2">
+        <div className="space-y-2.5 px-5 pb-4">
           <input
             type="text"
             value={label}
             onChange={(e) => setLabel(e.target.value)}
-            placeholder="Snapshot label (optional)"
-            className="w-full bg-neutral-800 text-neutral-200 text-xs rounded-md px-2.5 py-1.5 placeholder-neutral-600 outline-none focus:ring-1 focus:ring-indigo-500"
+            placeholder="Name this snapshot (optional)"
+            aria-label="Snapshot label"
+            className="field h-11 rounded-xl px-3.5 text-sm"
             onKeyDown={(e) => { if (e.key === 'Enter') handleSave(); }}
           />
           <button
+            type="button"
             onClick={handleSave}
             disabled={saving}
-            className="w-full bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-xs font-medium rounded-md py-1.5 transition-colors"
+            className="btn-primary h-11 w-full rounded-xl text-sm"
           >
+            <Icon name="save" size={16} />
             {saving ? 'Saving…' : 'Save current state'}
           </button>
         </div>
 
         {/* Error banner (e.g. MongoDB unreachable) */}
         {errorMsg && (
-          <div className="px-4 py-2 bg-red-950/40 border-b border-red-900/40 flex items-center justify-between gap-2">
-            <p className="text-[11px] text-red-400">{errorMsg}</p>
-            <button
-              onClick={() => setErrorMsg(null)}
-              className="text-red-500 hover:text-red-300 text-xs leading-none flex-shrink-0"
-            >
-              ×
+          <div role="alert" className="mx-5 mb-3 flex items-start gap-2.5 rounded-xl border border-rose-400/25 bg-rose-500/10 px-3 py-2.5">
+            <Icon name="alert" size={16} className="mt-0.5 shrink-0 text-rose-300" />
+            <p className="flex-1 text-xs leading-relaxed text-rose-200">{errorMsg}</p>
+            <button type="button" onClick={() => setErrorMsg(null)} className="text-rose-300/70 transition-colors hover:text-rose-100" aria-label="Dismiss error">
+              <Icon name="close" size={14} />
             </button>
           </div>
         )}
 
         {/* Replay */}
         {versions.length > 1 && (
-          <div className="px-4 py-2 border-b border-neutral-800">
+          <div className="px-5 pb-3">
             <button
+              type="button"
               onClick={handleReplay}
               disabled={replaying}
-              className="w-full text-xs text-neutral-400 hover:text-neutral-200 border border-neutral-700 hover:border-neutral-600 rounded-md py-1.5 transition-colors disabled:opacity-50"
+              className="btn-ghost h-10 w-full rounded-xl text-[13px]"
             >
-              {replaying ? `Replaying: ${replayLabel ?? ''}` : `▶ Replay ${versions.length} versions`}
+              <Icon name="play" size={13} className="fill-current" />
+              {replaying ? `Replaying: ${replayLabel ?? ''}` : `Replay ${versions.length} versions`}
             </button>
           </div>
         )}
 
-        {/* List */}
-        <div className="flex-1 overflow-y-auto py-1">
+        <div className="sep mx-5 h-px" />
+
+        {/* Timeline */}
+        <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3">
           {!everLoaded && (
-            <p className="text-xs text-neutral-600 px-4 py-4 text-center">Loading versions…</p>
-          )}
-          {everLoaded && versions.length === 0 && (
-            <p className="text-xs text-neutral-600 px-4 py-4 text-center">
-              No versions saved yet. Save the current canvas state to create one.
-            </p>
-          )}
-          {versions.map((v) => (
-            <div
-              key={v.id}
-              className="group flex items-center justify-between gap-2 px-4 py-2.5 hover:bg-neutral-800/50 transition-colors"
-            >
-              <div className="min-w-0">
-                <p className="text-xs text-neutral-200 font-medium truncate">{v.label}</p>
-                <p className="text-[10px] text-neutral-500">{formatTimestamp(v.timestamp)}</p>
-              </div>
-              <button
-                onClick={() => handleRestore(v.id)}
-                disabled={restoringId === v.id || replaying}
-                className="flex-shrink-0 text-[10px] text-indigo-400 hover:text-indigo-300 border border-indigo-500/30 hover:border-indigo-400/50 rounded px-2 py-1 opacity-0 group-hover:opacity-100 transition-opacity disabled:opacity-50"
-              >
-                {restoringId === v.id ? 'Restoring…' : 'Restore'}
-              </button>
+            <div className="space-y-3 px-2" aria-live="polite">
+              {[0, 1, 2].map(i => (
+                <div key={i} className="flex items-center gap-3">
+                  <span className="skeleton h-9 w-9 rounded-xl" />
+                  <div className="flex-1 space-y-2">
+                    <span className="skeleton block h-3 w-2/3 rounded-md" />
+                    <span className="skeleton block h-2.5 w-1/3 rounded-md" />
+                  </div>
+                </div>
+              ))}
+              <p className="pt-2 text-center text-xs leading-relaxed text-white/45">
+                {slow
+                  ? 'Still trying to reach the room server. Snapshots will appear here once it connects.'
+                  : 'Loading versions…'}
+              </p>
             </div>
-          ))}
+          )}
+
+          {everLoaded && versions.length === 0 && (
+            <div className="flex flex-col items-center px-6 py-10 text-center">
+              <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-white/[0.06] text-white/40 ring-1 ring-white/10">
+                <Icon name="layers" size={24} />
+              </span>
+              <p className="mt-4 text-sm font-medium text-white/85">No snapshots yet</p>
+              <p className="mt-1 text-xs leading-relaxed text-white/45">
+                Save the current canvas to create a restore point you can return to anytime.
+              </p>
+            </div>
+          )}
+
+          <ol className="relative">
+            {versions.map((v, i) => (
+              <li key={v.id} className="group relative flex items-center gap-3 rounded-2xl px-2 py-2 transition-colors hover:bg-white/[0.05]">
+                {/* timeline rail */}
+                {i < versions.length - 1 && (
+                  <span aria-hidden="true" className="absolute left-[25px] top-[44px] h-[calc(100%-26px)] w-px bg-gradient-to-b from-white/20 to-white/5" />
+                )}
+                <span className={`relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ring-1 ${i === 0 ? 'bg-gradient-to-br from-indigo-500/40 to-violet-500/30 text-violet-100 ring-violet-300/30' : 'bg-white/[0.06] text-white/50 ring-white/10'}`}>
+                  <Icon name="layers" size={16} />
+                </span>
+                <div className="min-w-0 flex-1 leading-tight">
+                  <p className="truncate text-[13.5px] font-medium text-white/90">{v.label}</p>
+                  <p className="mt-0.5 text-[11.5px] text-white/40">{formatTimestamp(v.timestamp)}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleRestore(v.id)}
+                  disabled={restoringId === v.id || replaying}
+                  className="btn-ghost h-8 shrink-0 rounded-lg px-2.5 text-xs"
+                >
+                  <Icon name="restore" size={13} />
+                  {restoringId === v.id ? 'Restoring…' : 'Restore'}
+                </button>
+              </li>
+            ))}
+          </ol>
         </div>
       </aside>
     </>
