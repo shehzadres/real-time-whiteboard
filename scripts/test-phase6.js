@@ -1,4 +1,4 @@
-const { io } = require('socket.io-client');
+import { io } from 'socket.io-client';
 
 const URL = 'http://localhost:4301';
 const roomId = 'test-room-phase6';
@@ -10,8 +10,6 @@ function mkUser(n) {
 async function main() {
   const a = io(URL, { transports: ['websocket'] });
   const b = io(URL, { transports: ['websocket'] });
-
-  const waits = [];
 
   await new Promise((res) => a.on('connect', res));
   await new Promise((res) => b.on('connect', res));
