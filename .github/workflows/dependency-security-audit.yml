@@ -1,0 +1,47 @@
+name: Dependency security audit
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: "17 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Report dependency advisories
+        shell: bash
+        run: |
+          npm audit --json > "$RUNNER_TEMP/npm-audit.json" || true
+          node - "$RUNNER_TEMP/npm-audit.json" <<'NODE'
+          const fs = require('node:fs');
+          const report = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
+          const vulnerabilities = report.vulnerabilities || {};
+          const entries = Object.entries(vulnerabilities);
+          console.log('Vulnerability summary:', JSON.stringify(report.metadata?.vulnerabilities || {}));
+          for (const [name, item] of entries) {
+            const fix = item.fixAvailable;
+            console.log(JSON.stringify({
+              package: name,
+              severity: item.severity,
+              direct: item.isDirect,
+              range: item.range,
+              fixAvailable: fix,
+              advisories: (item.via || []).filter(v => typeof v === 'object').map(v => v.title)
+            }));
+          }
+          NODE
