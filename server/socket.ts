@@ -82,10 +82,16 @@ export function initSocket(httpServer: HTTPServer): IOServer {
         if (!data) return;
         const { roomId, user } = data;
 
+        if (currentRoomId && currentUserId && currentRoomId !== roomId) {
+          await removeParticipant(currentRoomId, currentUserId);
+          socket.to(currentRoomId).emit('participant:leave', currentUserId);
+          await socket.leave(currentRoomId);
+        }
+
         currentRoomId = roomId;
         currentUserId = user.userId;
 
-        socket.join(roomId);
+        await socket.join(roomId);
 
         const participant: Participant = {
           userId: user.userId,
@@ -284,8 +290,9 @@ export function initSocket(httpServer: HTTPServer): IOServer {
           await removeParticipant(roomId, currentUserId);
           socket.to(roomId).emit('participant:leave', currentUserId);
         }
-        socket.leave(roomId);
+        await socket.leave(roomId);
         currentRoomId = null;
+        currentUserId = null;
       } catch (err) {
         console.error('[room:leave] failed:', (err as Error).message);
       }
