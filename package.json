@@ -13,7 +13,7 @@
     "@socket.io/redis-adapter": "^8.3.0",
     "@tailwindcss/postcss": "^4",
     "@types/fabric": "^5.3.11",
-    "@types/node": "^20",
+    "@types/node": "^26",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@types/uuid": "^10.0.0",
